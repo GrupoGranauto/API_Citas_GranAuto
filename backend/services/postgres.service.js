@@ -197,6 +197,38 @@ async function upsertCitas(registros) {
 }
 
 /**
+ * Citas de un vehículo, de una fecha en adelante.
+ * Un folio capturado de nuevo otro día es otro renglón de la tabla (la llave incluye fecha_captura):
+ * cuenta solo el más reciente, para no dar por buena una cita que después se movió o se canceló.
+ *
+ * @param {string} serie - Número de serie en mayúsculas y sin espacios.
+ * @param {string} desde - YYYY-MM-DD, incluido.
+ */
+async function buscarCitasPorSerie(serie, desde) {
+  const { rows } = await pool.query(
+    `SELECT
+       folio_cita                         AS "FOLIO_CITA",
+       agencia                            AS "AGENCIA",
+       to_char(fecha_cita, 'YYYY-MM-DD')  AS "FECHA_CITA",
+       hora_cita                          AS "HORA_CITA",
+       nombre                             AS "NOMBRE",
+       tipo_servicio                      AS "TIPO_SERVICIO",
+       estatus                            AS "ESTATUS"
+     FROM (
+       SELECT DISTINCT ON (folio_cita, agencia) *
+       FROM citas
+       WHERE upper(trim(serie)) = $1
+       ORDER BY folio_cita, agencia, fecha_captura DESC, vc DESC
+     ) AS ultimas
+     WHERE fecha_cita >= $2::date
+     ORDER BY fecha_cita, hora_cita
+     LIMIT 20`,
+    [serie, desde]
+  );
+  return rows;
+}
+
+/**
  * node-postgres normalmente entrega DATE como string, pero un parser global
  * personalizado puede entregarlo como Date. Se soportan ambos casos sin aplicar
  * conversiones de zona horaria a los strings que ya vienen como YYYY-MM-DD.
@@ -225,6 +257,7 @@ async function close() {
 module.exports = {
   initDB,
   upsertCitas,
+  buscarCitasPorSerie,
   healthCheck,
   close,
   normalizarFechaPostgres

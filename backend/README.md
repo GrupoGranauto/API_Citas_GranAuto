@@ -62,6 +62,8 @@ Edita el archivo `.env` configurando tus valores:
 - `PORT`: Puerto donde correrá el servidor (por defecto `3000`).
 - `DATABASE_URL`: URL de conexión de PostgreSQL.
 - `API_KEY`: API Key secreta requerida para autorizar las peticiones.
+- `API_KEY_CONSULTA`: API Key aparte, de solo lectura, para `GET /api/citas?serie=VIN&desde=YYYY-MM-DD`.
+  Devuelve las citas de ese vehículo de esa fecha en adelante. La usa la app de cupones. Vacía deja la consulta cerrada.
 - `ALLOWED_ORIGINS`: Orígenes web permitidos, separados por comas. Vacío permite
   únicamente clientes sin encabezado `Origin`.
 - `RATE_LIMIT_WINDOW_MS` y `RATE_LIMIT_MAX`: Ventana y máximo del rate limit.
