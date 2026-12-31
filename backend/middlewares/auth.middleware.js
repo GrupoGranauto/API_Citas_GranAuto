@@ -14,13 +14,14 @@ function comparacionSegura(a, b) {
 
 /**
  * Middleware para validar el acceso mediante API Key en el header x-api-key.
+ * Cada permiso tiene su propia llave: `variable` es la variable de entorno donde vive.
  */
-module.exports = (req, res, next) => {
+const exigirLlave = (variable) => (req, res, next) => {
   const apiKeyHeader = req.headers['x-api-key'];
-  const expectedApiKey = process.env.API_KEY;
+  const expectedApiKey = process.env[variable];
 
   if (!expectedApiKey) {
-    logger.error('auth.api_key_not_configured', { requestId: req.requestId });
+    logger.error('auth.api_key_not_configured', { requestId: req.requestId, variable });
     // Sin clave configurada no se puede autenticar: se rechaza por seguridad.
     return res.status(401).json({
       ok: false,
@@ -39,3 +40,8 @@ module.exports = (req, res, next) => {
 
   next();
 };
+
+// Registrar citas (el DMS)
+module.exports = exigirLlave('API_KEY');
+// Consultarlas: esta llave no puede escribir, y la del DMS no puede leer
+module.exports.consulta = exigirLlave('API_KEY_CONSULTA');

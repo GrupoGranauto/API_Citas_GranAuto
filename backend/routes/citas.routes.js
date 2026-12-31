@@ -10,4 +10,10 @@ const authMiddleware = require('../middlewares/auth.middleware');
  */
 router.post('/', authMiddleware, citasController.crearCitas);
 
+/**
+ * GET /api/citas?serie=VIN&desde=YYYY-MM-DD
+ * Citas de un vehículo de esa fecha en adelante. Solo lectura, con su propia llave.
+ */
+router.get('/', authMiddleware.consulta, citasController.consultarCitas);
+
 module.exports = router;

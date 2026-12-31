@@ -2,6 +2,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 
 process.env.API_KEY = 'clave-pruebas-http';
+process.env.API_KEY_CONSULTA = 'clave-pruebas-consulta';
 process.env.ALLOWED_ORIGINS = 'https://permitido.example';
 process.env.RATE_LIMIT_MAX = '1000';
 
@@ -51,6 +52,33 @@ test('autenticación rechaza una API key inválida sin exponer información', as
   assert.strictEqual(response.status, 401);
   assert.strictEqual(body.mensaje, 'API KEY inválida');
   assert.strictEqual(body.requestId, response.headers.get('x-request-id'));
+});
+
+test('cada API key sirve solo para lo suyo: una registra y la otra consulta', async () => {
+  const url = `${baseUrl}/api/citas`;
+  const consulta = `${url}?serie=3N1TESTTEST000001&desde=2027-01-05`;
+  const alta = (llave) => fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': llave },
+    body: JSON.stringify([])
+  });
+
+  assert.strictEqual((await fetch(consulta)).status, 401);
+  assert.strictEqual((await fetch(consulta, { headers: { 'x-api-key': 'clave-pruebas-http' } })).status, 401);
+  assert.strictEqual((await alta('clave-pruebas-consulta')).status, 401);
+  assert.strictEqual((await alta('clave-pruebas-http')).status, 400); // pasó la llave; el lote va vacío
+});
+
+test('la consulta rechaza una serie incompleta o una fecha irreal', async () => {
+  const pedir = (query) => fetch(`${baseUrl}/api/citas?${query}`, {
+    headers: { 'x-api-key': 'clave-pruebas-consulta' }
+  });
+
+  assert.strictEqual((await pedir('desde=2027-01-05')).status, 400);
+  assert.strictEqual((await pedir('serie=3N1&desde=2027-01-05')).status, 400);
+  assert.strictEqual((await pedir('serie=3N1TESTTEST000001')).status, 400);
+  assert.strictEqual((await pedir('serie=3N1TESTTEST000001&desde=2027-02-30')).status, 400);
+  assert.strictEqual((await pedir('serie=a&serie=b&desde=2027-01-05')).status, 400);
 });
 
 test('JSON malformado responde 400 con requestId', async () => {

@@ -3,6 +3,9 @@ const postgresService = require('../services/postgres.service');
 // Expresión regular para validar formato YYYY-MM-DD
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+// Número de serie completo (VIN): 17 letras y números
+const SERIE_REGEX = /^[A-Z0-9]{17}$/;
+
 // Máximo de registros por petición. Evita lotes gigantes que disparan costo y
 // latencia (protección contra DoS/abuso accidental).
 const MAX_REGISTROS = 1000;
@@ -176,8 +179,32 @@ async function crearCitas(req, res, next) {
   }
 }
 
+/**
+ * Consulta las citas de un vehículo, de una fecha en adelante.
+ * No devuelve teléfonos, correo ni placas: quien consulta solo necesita reconocer la cita.
+ */
+async function consultarCitas(req, res, next) {
+  try {
+    const serie = String(req.query.serie || '').trim().toUpperCase();
+    const desde = String(req.query.desde || '');
+    if (!SERIE_REGEX.test(serie)) {
+      return res.status(400).json({ ok: false, mensaje: "Parámetro inválido: serie" });
+    }
+    if (!esFechaValida(desde)) {
+      return res.status(400).json({ ok: false, mensaje: "Parámetro inválido: desde. Debe ser una fecha real YYYY-MM-DD" });
+    }
+
+    const citas = await postgresService.buscarCitasPorSerie(serie, desde);
+    return res.status(200).json({ ok: true, citas });
+  } catch (error) {
+    error.publicMessage = "Error interno al consultar las citas en la base de datos";
+    return next(error);
+  }
+}
+
 module.exports = {
   crearCitas,
+  consultarCitas,
   esFechaValida,
   deduplicarLote,
   MAX_REGISTROS
